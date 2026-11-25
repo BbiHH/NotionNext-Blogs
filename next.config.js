@@ -193,6 +193,15 @@ const nextConfig = {
 
         return [
           ...langsRewrites,
+          // 自用 Visual Reasoning 雷达静态页（不经过 Notion 动态路由）
+          {
+            source: '/vr-radar',
+            destination: '/vr-radar/index.html'
+          },
+          {
+            source: '/vr-radar/',
+            destination: '/vr-radar/index.html'
+          },
           // 伪静态重写
           {
             source: '/:path*.html',
@@ -204,6 +213,18 @@ const nextConfig = {
     ? undefined
     : () => {
         return [
+          {
+            source: '/vr-radar',
+            headers: [
+              { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }
+            ]
+          },
+          {
+            source: '/vr-radar/:path*',
+            headers: [
+              { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }
+            ]
+          },
           {
             source: '/:path*{/}?',
             headers: [

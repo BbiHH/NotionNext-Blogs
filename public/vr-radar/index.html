@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>Visual Reasoning 组会趋势雷达与研究宝库 (V3)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <link rel="stylesheet" href="/vr-radar/styles.css" />
+</head>
+<body class="text-slate-900">
+  <!-- Drag & drop JSON fallback overlay -->
+  <div id="drop-overlay" class="drop-overlay">
+    <div class="bg-white rounded-xl px-8 py-6 text-center shadow-2xl border-2 border-dashed border-blue-500">
+      <div class="text-lg font-bold text-slate-900">松开即可载入本地 processed_papers.json</div>
+      <div class="text-xs text-slate-500 mt-1">纯前端本地解析，无需后端服务</div>
+    </div>
+  </div>
+
+  <!-- Top Sticky Header & Global Control Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1520px] mx-auto px-4 sm:px-6 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm shrink-0">VR</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+                Visual Reasoning 组会趋势雷达与研究宝库
+              </h1>
+              <span class="pill bg-slate-900 text-white font-semibold">V3</span>
+              <span id="data-source-badge" class="pill bg-slate-100 text-slate-600 border border-slate-200">载入中...</span>
+            </div>
+            <p class="text-[11.5px] text-slate-500 mt-0.5 truncate">
+              2026 七大顶会全景 (N=29,666) 与 ICLR 26→27 跨届转向严格分池 · ICLR 2027 为 11/22 在审均分 ≥3.00 代理口径 (12/16 放榜)
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Nav + Local JSON Fallback -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <nav class="hidden xl:flex items-center gap-1 text-xs text-slate-600 mr-2">
+            <a href="#screen-1" class="px-2.5 py-1 rounded-md hover:bg-slate-100 font-medium">① 风向雷达</a>
+            <a href="#screen-2" class="px-2.5 py-1 rounded-md hover:bg-slate-100 font-medium">② 2026 大盘</a>
+            <a href="#screen-3" class="px-2.5 py-1 rounded-md hover:bg-slate-100 font-medium">③ 问题×武器</a>
+            <a href="#screen-4" class="px-2.5 py-1 rounded-md hover:bg-slate-100 font-medium">④ 故事线与论文库</a>
+          </nav>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer transition">
+            <span>选择/拖拽本地 JSON</span>
+            <input id="json-file-input" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Global Filter Controls Row -->
+      <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <!-- Research Orientation Filter -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-600">研究定位滤镜:</span>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50/70 border border-blue-200 text-blue-900 cursor-pointer select-none">
+            <input type="checkbox" class="ori-cb accent-blue-700" value="Frontier_Capability" checked />
+            <span class="font-medium">前沿科学能力</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50/70 border border-emerald-200 text-emerald-900 cursor-pointer select-none">
+            <input type="checkbox" class="ori-cb accent-emerald-700" value="Task_Application" checked />
+            <span class="font-medium">任务难题落地</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50/70 border border-purple-200 text-purple-900 cursor-pointer select-none">
+            <input type="checkbox" class="ori-cb accent-purple-700" value="Benchmark_Diagnostics" checked />
+            <span class="font-medium">基准与诊断</span>
+          </label>
+          <button id="btn-only-frontier" type="button" class="px-2.5 py-1 rounded-md bg-blue-700 hover:bg-blue-800 text-white font-semibold transition cursor-pointer">
+            仅看前沿科学层
+          </button>
+          <button id="btn-reset-ori" type="button" class="px-2 py-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer">
+            全选
+          </button>
+        </div>
+
+        <!-- Core vs All Scope Toggle -->
+        <div class="flex items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-600">纳入范围口径:</span>
+          <div id="scope-mode-switcher" class="seg-group">
+            <button type="button" class="seg-btn active" data-mode="core">核心通用 (1,473)</button>
+            <button type="button" class="seg-btn" data-mode="all">+ 垂直领域 (1,734)</button>
+            <button type="button" class="seg-btn" data-mode="with_gui_agent">+ OS/GUI 代理全集 (1,889)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Load Error Fallback Banner -->
+  <div id="load-error-banner" class="hidden max-w-[1520px] mx-auto px-4 sm:px-6 mt-4">
+    <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900">
+      <div>
+        <div class="font-bold text-sm">未能自动拉取 /vr-radar/processed_papers.json</div>
+        <div class="mt-0.5">如果您直接通过 <code class="bg-amber-100 px-1 rounded">file://</code> 打开页面，请将 <code class="bg-amber-100 px-1 rounded">data/processed_papers.json</code> 拖拽到窗口任意位置，或点击右侧按钮手动载入。</div>
+      </div>
+      <label class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer">
+        手动选择 processed_papers.json
+        <input id="json-file-input-banner" type="file" accept=".json" class="hidden" />
+      </label>
+    </div>
+  </div>
+
+  <main class="max-w-[1520px] mx-auto px-4 sm:px-6 py-5 space-y-6">
+    <!-- Top KPI Summary Strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1 -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span class="font-semibold">2026 七会 VR 总盘（仅 2026）</span>
+          <span id="kpi-2026-pen" class="pill bg-blue-50 text-blue-700 border border-blue-200 tabular-nums font-semibold">--</span>
+        </div>
+        <div id="kpi-2026-count" class="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">--</div>
+        <div id="kpi-2026-sub" class="text-[11.5px] text-slate-500 mt-1 tabular-nums">分母合计 29,666 篇（绝不混入 ICLR 27）</div>
+      </div>
+
+      <!-- KPI 2 -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span class="font-semibold">ICLR 26 → 27 跨届对比</span>
+          <span id="kpi-iclr-yoy" class="text-xs font-semibold tabular-nums">--</span>
+        </div>
+        <div id="kpi-iclr-pair" class="text-2xl font-bold text-slate-900 mt-1.5 tabular-nums">--</div>
+        <div id="kpi-iclr-sub" class="text-[11.5px] text-slate-500 mt-1 tabular-nums">ICLR 27 为 11/22 ≥3.00 代理口径 (N=6,042)</div>
+      </div>
+
+      <!-- KPI 3 -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span class="font-semibold">ICLR 27 高共识精选率 (≥3.25)</span>
+          <span id="kpi-ge325-rate" class="pill bg-amber-50 text-amber-800 border border-amber-200 tabular-nums font-semibold">--</span>
+        </div>
+        <div id="kpi-ge325-count" class="text-2xl font-bold text-amber-900 mt-1.5 tabular-nums">--</div>
+        <div id="kpi-ge325-sub" class="text-[11.5px] text-slate-500 mt-1 tabular-nums">对比全会 24.6% 基线 (1,485 / 6,042)</div>
+      </div>
+
+      <!-- KPI 4: Dynamic Hot Top 3 Capsules -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span class="font-semibold">ICLR 27 升温 Top 3 信号</span>
+          <span class="text-[11px] text-emerald-700 font-medium">点击直达论文</span>
+        </div>
+        <div id="kpi-hot-top3" class="mt-2 flex flex-wrap gap-1.5">
+          <span class="text-xs text-slate-400">计算中...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- CONFERENCE TIMELINE RIBBON (2025.09 - 2027.04)                     -->
+    <!-- ================================================================== -->
+    <section id="venue-timeline-section" class="card tl-card-bg px-4 py-3.5 sm:px-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="text-sm font-bold text-slate-900 tracking-tight">顶会投稿与录用决策时间轴</h2>
+          <span class="text-[11px] text-slate-400">上方空心圈=投稿截止 · 下方实心点=录用决策 · 虚线=未来日程 · 悬停查看审稿周期</span>
+        </div>
+        <div id="venue-timeline-legend" class="flex flex-wrap items-center gap-3 text-[10.5px] text-slate-500"></div>
+      </div>
+      <div id="venue-timeline-body" class="tl-scroll relative overflow-x-auto"></div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- SCREEN 1: 风向雷达 (ICLR 2026 -> ICLR 2027 涨跌红黑榜)              -->
+    <!-- ================================================================== -->
+    <section id="screen-1" class="card p-5 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <span class="section-badge bg-amber-600 mt-0.5 shrink-0">1</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base font-bold text-slate-900">【风向雷达】ICLR 2026 → ICLR 2027 涨跌红黑榜</h2>
+              <span class="pill bg-amber-50 text-amber-800 border border-amber-200">严格仅对比 ICLR 26 vs 27</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              左图按覆盖率净变化（百分点 <code class="bg-slate-100 px-1 rounded">pp</code>）双向排序并强制标注绝对篇数变化以防小样本误导；右图定位高热且高共识（≥3.25）的黄金风口。点击任意条形或气泡下钻论文库。
+            </p>
+          </div>
+        </div>
+
+        <div id="s1-dim-tabs" class="seg-group">
+          <button type="button" class="seg-btn active" data-dim="tech_signals">热门技术手段</button>
+          <button type="button" class="seg-btn" data-dim="problem_signals">核心科学问题</button>
+          <button type="button" class="seg-btn" data-dim="task_signals">任务与战场</button>
+          <button type="button" class="seg-btn" data-dim="storyline_id">细分故事线</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1 px-1">
+            <span id="s1-left-title" class="text-xs font-bold text-slate-800">覆盖率净变化双向排序（ICLR 27 % − ICLR 26 %）</span>
+            <span class="text-[11px] text-slate-500">绿=升温 · 橙灰=降温 · 附绝对篇数</span>
+          </div>
+          <div id="chart-s1-diverging" class="chart-box-radar"></div>
+        </div>
+
+        <div class="lg:col-span-5 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1 px-1">
+            <span id="s1-right-title" class="text-xs font-bold text-slate-800">热度 vs. 高共识精选率 四象限气泡图</span>
+            <span class="text-[11px] text-slate-500">气泡大小 = ICLR 27 篇数 · 红虚线 = 24.6% 基线</span>
+          </div>
+          <div id="chart-s1-quadrant" class="chart-box-radar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- SCREEN 2: 2026 大盘 (七大顶会全景与会议口味)                        -->
+    <!-- ================================================================== -->
+    <section id="screen-2" class="card p-5 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <span class="section-badge bg-blue-700 mt-0.5 shrink-0">2</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base font-bold text-slate-900">【2026 大盘】七大顶会全景与会议口味</h2>
+              <span class="pill bg-blue-50 text-blue-800 border border-blue-200">严格仅含 2026 七会 · N = 29,666</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              对比 CVPR/ECCV（视觉）、ICLR/ICML/NeurIPS（ML）与 ACL/EMNLP（NLP）在技术武器、底层痛点与任务战场上的重心分化。点击柱子或热力格联动过滤下方论文库。
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="s2-dim-tabs" class="seg-group">
+            <button type="button" class="seg-btn active" data-dim="tech_signals">热门技术手段</button>
+            <button type="button" class="seg-btn" data-dim="problem_signals">核心科学问题</button>
+            <button type="button" class="seg-btn" data-dim="task_signals">任务与战场</button>
+          </div>
+          <div id="s2-metric-tabs" class="seg-group">
+            <button type="button" class="seg-btn active" data-metric="count">绝对篇数</button>
+            <button type="button" class="seg-btn" data-metric="vr_share">VR 内部覆盖率 %</button>
+            <button type="button" class="seg-btn" data-metric="venue_pen">全会渗透率 %</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fixed 7-venue color legend bar -->
+      <div id="s2-venue-legend" class="flex flex-wrap items-center gap-1.5 text-[11.5px] bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1 px-1">
+            <span id="s2-left-title" class="text-xs font-bold text-slate-800">分会议堆叠柱状图</span>
+            <span class="text-[11px] text-slate-500">点击柱段过滤对应信号</span>
+          </div>
+          <div id="chart-s2-stacked" class="chart-box-s2"></div>
+        </div>
+
+        <div class="lg:col-span-6 bg-slate-50/60 border border-slate-200/80 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1 px-1">
+            <span id="s2-right-title" class="text-xs font-bold text-slate-800">会议口味热力图（各顶会 VR 内部覆盖率 %）</span>
+            <span class="text-[11px] text-slate-500">点击单元格过滤 信号 × 顶会</span>
+          </div>
+          <div id="chart-s2-heatmap" class="chart-box-s2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- SCREEN 3: 问题与武器迁移 (8x11 科学问题 × 技术手段 交叉共振矩阵)    -->
+    <!-- ================================================================== -->
+    <section id="screen-3" class="card p-5 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <span class="section-badge bg-indigo-700 mt-0.5 shrink-0">3</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base font-bold text-slate-900">【问题与武器迁移】科学问题 × 技术手段 交叉共振矩阵</h2>
+              <span class="pill bg-indigo-50 text-indigo-800 border border-indigo-200">8 × 12 共振气泡矩阵</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              行 = 8 类核心科学痛点，列 = 12 类技术手段。切换至“ICLR 26→27 变化量(pp)”即可直观洞察同一痛点下社区正在发生的技术路线切换。点击任意格子直接过滤论文库。
+            </p>
+          </div>
+        </div>
+
+        <div id="s3-scope-tabs" class="seg-group">
+          <button type="button" class="seg-btn active" data-scope="pool_2026">2026 七会全景</button>
+          <button type="button" class="seg-btn" data-scope="iclr_2026">ICLR 2026</button>
+          <button type="button" class="seg-btn" data-scope="iclr_2027">ICLR 2027 (代理)</button>
+          <button type="button" class="seg-btn" data-scope="iclr_delta">ICLR 26→27 变化量 (pp)</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-50/60 border border-slate-200/80 rounded-xl p-3">
+        <div id="chart-s3-matrix" class="chart-box-matrix"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- SCREEN 4: 组会宝库 (细分故事线卡片墙 + 可检索论文库 + 审计面板)     -->
+    <!-- ================================================================== -->
+    <section id="screen-4" class="space-y-5">
+      <!-- 4A: Storyline Card Wall -->
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-start gap-2.5">
+            <span class="section-badge bg-emerald-700 mt-0.5 shrink-0">4</span>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-base font-bold text-slate-900">【组会宝库】细分研究故事线卡片墙</h2>
+                <span id="sl-count-badge" class="pill bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">21 条故事线</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                自下而上聚类归纳（单条上限 ≤15%、长尾 ≤8%），每张卡片附 60 字内组会 PPT 总结与跨届演变趋势。点击卡片直接联动过滤下方论文明细表。
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="s4-cat-tabs" class="seg-group">
+              <button type="button" class="seg-btn active" data-cat="ALL">全部</button>
+              <button type="button" class="seg-btn" data-cat="前沿机制">前沿机制</button>
+              <button type="button" class="seg-btn" data-cat="核心诊断">核心诊断</button>
+              <button type="button" class="seg-btn" data-cat="任务战场">任务战场</button>
+            </div>
+            <div id="s4-sort-tabs" class="seg-group">
+              <button type="button" class="seg-btn active" data-sort="delta_desc">按 ICLR 27 升温(pp)</button>
+              <button type="button" class="seg-btn" data-sort="ge325_desc">按 ICLR 27 高共识率</button>
+              <button type="button" class="seg-btn" data-sort="total26_desc">按 2026 总篇数</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="storylines-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- 4B: Searchable Paper Library -->
+      <div id="paper-library" class="card p-5 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-sm font-bold text-slate-900">可检索论文明细库</h3>
+            <span id="tbl-count-badge" class="pill bg-slate-900 text-white tabular-nums font-semibold">共 0 篇</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-clear-all-filters" type="button" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+              清空筛选
+            </button>
+            <button id="tbl-export-csv" type="button" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium cursor-pointer">
+              导出当前 CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Drill-down Chips -->
+        <div id="active-filter-chips" class="hidden flex flex-wrap items-center gap-1.5 text-xs bg-indigo-50/70 border border-indigo-200 rounded-lg px-3 py-2"></div>
+
+        <!-- Filter Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
+          <input id="tbl-search" type="text" placeholder="搜索标题 / 一句话总结 / 标签..." class="lg:col-span-2 px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-blue-500" />
+          <select id="tbl-pool-filter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+            <option value="ALL">全部 8 顶会</option>
+            <option value="POOL_2026">2026 七大顶会</option>
+            <option value="ICLR_PAIR">ICLR 26 vs 27</option>
+            <option value="ICLR 2027">仅 ICLR 2027 (代理)</option>
+            <option value="ICLR 2026">仅 ICLR 2026</option>
+            <option value="CVPR 2026">仅 CVPR 2026</option>
+            <option value="ICML 2026">仅 ICML 2026</option>
+            <option value="ECCV 2026">仅 ECCV 2026</option>
+            <option value="NeurIPS 2026">仅 NeurIPS 2026</option>
+            <option value="EMNLP 2026">仅 EMNLP 2026</option>
+            <option value="ACL 2026">仅 ACL 2026</option>
+          </select>
+          <select id="tbl-storyline-filter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+            <option value="ALL">全部故事线</option>
+          </select>
+          <select id="tbl-tech-filter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+            <option value="ALL">全部技术手段</option>
+          </select>
+          <select id="tbl-problem-filter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+            <option value="ALL">全部科学问题</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="tbl-task-filter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+              <option value="ALL">全部任务战场</option>
+            </select>
+            <select id="tbl-sort" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+              <option value="score_desc">排序：评分降序</option>
+              <option value="venue">排序：按会议分组</option>
+              <option value="title">排序：按标题字母</option>
+            </select>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium text-amber-900">
+              <input id="tbl-only-ge325" type="checkbox" class="accent-amber-600" />
+              <span>仅看 ≥ 3.25 高分 (ICLR 27)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium text-blue-900">
+              <input id="tbl-only-frontier" type="checkbox" class="accent-blue-700" />
+              <span>仅看前沿科学能力</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-2 text-slate-600">
+            <span id="tbl-page-info" class="tabular-nums">第 1 / 1 页</span>
+            <button id="tbl-prev" type="button" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer">上一页</button>
+            <button id="tbl-next" type="button" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer">下一页</button>
+          </div>
+        </div>
+
+        <!-- Papers Table -->
+        <div class="overflow-x-auto max-h-[620px] border border-slate-200 rounded-lg">
+          <table class="papers-table w-full border-collapse">
+            <thead>
+              <tr>
+                <th class="w-[140px]">会议 / 评分</th>
+                <th class="w-[29%]">论文标题与定位</th>
+                <th class="w-[34%]">三组信号标签（技术 / 问题 / 任务）</th>
+                <th class="w-[27%]">一句话总结</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 4C: Collapsible Audit Panel -->
+      <details id="audit-panel" class="card overflow-hidden">
+        <summary class="px-5 py-3.5 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-bold text-slate-800 flex items-center justify-between select-none">
+          <span>数据口径、漏斗审计、ICLR 26 摘要截断提示与 Phase 0 锚点核验（点击展开）</span>
+          <span class="text-slate-500 font-normal">V3 Schema · 1,734 篇 · 锚点修复 61/61</span>
+        </summary>
+        <div id="audit-panel-body" class="p-5 space-y-4 bg-slate-50/40 border-t border-slate-200"></div>
+      </details>
+    </section>
+  </main>
+
+  <script src="/vr-radar/app.js"></script>
+</body>
+</html>

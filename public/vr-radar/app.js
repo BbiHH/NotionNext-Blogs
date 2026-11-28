@@ -1427,6 +1427,9 @@
         const taskPills = (p.task_signals || [])
           .map((t) => `<span class="pill bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(SIGNAL_LABELS[t] || t)}</span>`)
           .join("");
+        const codePills = (p.math_tags || [])
+          .map((t) => `<span class="pill bg-slate-100 text-slate-700 border border-slate-300 font-mono font-semibold">${escapeHtml(t)}</span>`)
+          .join("");
 
         return `<tr>
           <td>
@@ -1449,6 +1452,7 @@
               ${techPills ? `<div class="flex flex-wrap gap-1">${techPills}</div>` : ""}
               ${probPills ? `<div class="flex flex-wrap gap-1">${probPills}</div>` : ""}
               ${taskPills ? `<div class="flex flex-wrap gap-1">${taskPills}</div>` : ""}
+              ${codePills ? `<div class="flex flex-wrap items-center gap-1"><span class="text-[10px] font-semibold text-slate-400">代号</span>${codePills}</div>` : ""}
             </div>
           </td>
           <td class="text-slate-700 leading-relaxed">${escapeHtml(p.one_line_summary)}</td>

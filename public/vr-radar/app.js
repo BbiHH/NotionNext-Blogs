@@ -137,6 +137,14 @@
     s3Scope: "pool_2026", // pool_2026 | iclr_2026 | iclr_2027 | iclr_delta
     s4Cat: "ALL", // ALL | 前沿机制 | 核心诊断 | 任务战场
     s4Sort: "delta_desc", // delta_desc | ge325_desc | total26_desc
+    mathIndex: {
+      selected: new Set(),
+      matchMode: "OR", // OR | AND
+      pool: "ALL", // ALL | ICLR 2027 | ICLR_27_HI | POOL_2026
+      search: "",
+      page: 1,
+      pageSize: 30,
+    },
     table: {
       search: "",
       pool: "ALL", // ALL | POOL_2026 | ICLR_PAIR | single venue
@@ -1602,6 +1610,213 @@
     a.click();
   }
 
+  // ============================================================================
+  // Screen 4D: Collapsible Opaque Tag Index (I-V Codes Only, Zero Prose)
+  // ============================================================================
+  const MATH_TAG_GROUPS = [
+    { group: "I", codes: ["I-1", "I-2", "I-3"] },
+    { group: "II", codes: ["II-1", "II-2", "II-3", "II-4", "II-5", "II-6"] },
+    { group: "III", codes: ["III-1", "III-2", "III-3", "III-4", "III-5", "III-6", "III-7", "III-8", "III-9"] },
+    { group: "IV", codes: ["IV-1", "IV-2", "IV-3", "IV-4", "IV-5"] },
+    { group: "V", codes: ["V-1", "V-2", "V-3"] },
+  ];
+
+  function getMathIndexBasePapers() {
+    const mp = state.mathIndex.pool;
+    let venues = ALL_VENUES;
+    if (mp === "POOL_2026") venues = VENUES_2026;
+    else if (mp === "ICLR 2027" || mp === "ICLR_27_HI") venues = ["ICLR 2027"];
+    let list = getGlobalPapers(venues);
+    if (mp === "ICLR_27_HI") list = list.filter((p) => (p.score || 0) >= 3.25);
+    return list;
+  }
+
+  function getMathIndexFilteredPapers() {
+    const sel = Array.from(state.mathIndex.selected);
+    if (!sel.length) return [];
+    let list = getMathIndexBasePapers();
+    if (state.mathIndex.matchMode === "AND") {
+      list = list.filter((p) => {
+        const tags = p.math_tags || [];
+        return sel.every((c) => tags.includes(c));
+      });
+    } else {
+      list = list.filter((p) => {
+        const tags = p.math_tags || [];
+        return sel.some((c) => tags.includes(c));
+      });
+    }
+    const q = state.mathIndex.search.trim().toLowerCase();
+    if (q) {
+      list = list.filter((p) => `${p.title} ${p.one_line_summary} ${p.venue}`.toLowerCase().includes(q));
+    }
+    const vRank = Object.fromEntries(ALL_VENUES.map((v, i) => [v, i]));
+    list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || vRank[a.venue] - vRank[b.venue]);
+    return list;
+  }
+
+  function renderMathIndex() {
+    const gridEl = document.getElementById("math-tag-grid");
+    const tbody = document.getElementById("math-tbl-body");
+    if (!gridEl || !tbody || !state.raw) return;
+
+    const basePapers = getMathIndexBasePapers();
+    const p26 = getGlobalPapers(["ICLR 2026"]);
+    const p27 = getGlobalPapers(["ICLR 2027"]);
+    const n26Tot = p26.length || 1;
+    const n27Tot = p27.length || 1;
+
+    const countMap = {};
+    const c26Map = {};
+    const c27Map = {};
+    basePapers.forEach((p) => (p.math_tags || []).forEach((t) => (countMap[t] = (countMap[t] || 0) + 1)));
+    p26.forEach((p) => (p.math_tags || []).forEach((t) => (c26Map[t] = (c26Map[t] || 0) + 1)));
+    p27.forEach((p) => (p.math_tags || []).forEach((t) => (c27Map[t] = (c27Map[t] || 0) + 1)));
+
+    gridEl.innerHTML = MATH_TAG_GROUPS.map(({ group, codes }) => {
+      const chips = codes
+        .map((code) => {
+          const cnt = countMap[code] || 0;
+          const r26 = (100 * (c26Map[code] || 0)) / n26Tot;
+          const r27 = (100 * (c27Map[code] || 0)) / n27Tot;
+          const dPp = r27 - r26;
+          const dStr = `${dPp >= 0 ? "+" : ""}${dPp.toFixed(1)}`;
+          const dCls = dPp > 0.5 ? "text-emerald-700" : dPp < -0.5 ? "text-amber-700" : "text-slate-400";
+          const isAct = state.mathIndex.selected.has(code);
+          return `<button type="button" class="math-chip tabular-nums ${isAct ? "active" : ""}" data-math-code="${code}">
+            <span class="font-bold font-mono">${code}</span>
+            <span class="math-chip-cnt text-[10.5px] text-slate-500">${cnt}</span>
+            <span class="math-chip-delta text-[10px] ${dCls}">${dStr}</span>
+          </button>`;
+        })
+        .join("");
+      return `<div class="flex items-start gap-2.5">
+        <span class="w-8 shrink-0 text-center py-1 rounded bg-slate-100 text-slate-600 font-mono text-[11px] font-bold">${group}</span>
+        <div class="flex flex-wrap gap-1.5">${chips}</div>
+      </div>`;
+    }).join("");
+
+    gridEl.querySelectorAll("[data-math-code]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const c = btn.dataset.mathCode;
+        if (state.mathIndex.selected.has(c)) state.mathIndex.selected.delete(c);
+        else state.mathIndex.selected.add(c);
+        state.mathIndex.page = 1;
+        renderMathIndex();
+      });
+    });
+
+    const sel = Array.from(state.mathIndex.selected);
+    const filtered = getMathIndexFilteredPapers();
+    const hitBadge = document.getElementById("math-hit-badge");
+    const selBar = document.getElementById("math-selected-bar");
+    const pageInfo = document.getElementById("math-page-info");
+    const prevBtn = document.getElementById("math-prev");
+    const nextBtn = document.getElementById("math-next");
+
+    if (!sel.length) {
+      hitBadge.textContent = "未选标签";
+      selBar.innerHTML = `<span class="text-slate-400">点击上方任意 I–V 标签检索对应论文（支持多选交集 / 并集）</span>`;
+      pageInfo.textContent = "第 1 / 1 页";
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      tbody.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-slate-400">请选择至少一个 I–V 标签</td></tr>`;
+      return;
+    }
+
+    hitBadge.textContent = `命中 ${filtered.length} 篇`;
+    selBar.innerHTML =
+      `<span class="font-semibold text-slate-700">已选 (${state.mathIndex.matchMode}):</span>` +
+      sel
+        .map(
+          (c) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[11px] font-semibold">
+            <span>${c}</span>
+            <button type="button" data-rm-math="${c}" class="text-slate-300 hover:text-white cursor-pointer">×</button>
+          </span>`
+        )
+        .join("");
+
+    selBar.querySelectorAll("[data-rm-math]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.mathIndex.selected.delete(b.dataset.rmMath);
+        state.mathIndex.page = 1;
+        renderMathIndex();
+      });
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / state.mathIndex.pageSize));
+    if (state.mathIndex.page > totalPages) state.mathIndex.page = totalPages;
+    const start = (state.mathIndex.page - 1) * state.mathIndex.pageSize;
+    const pageItems = filtered.slice(start, start + state.mathIndex.pageSize);
+
+    pageInfo.textContent = `第 ${state.mathIndex.page} / ${totalPages} 页（显示 ${pageItems.length} 篇）`;
+    prevBtn.disabled = state.mathIndex.page <= 1;
+    nextBtn.disabled = state.mathIndex.page >= totalPages;
+
+    if (!pageItems.length) {
+      tbody.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-slate-400">当前标签组合下无匹配论文</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = pageItems
+      .map((p) => {
+        const vColor = VENUE_COLORS[p.venue] || "#475569";
+        const isGe325 = p.venue === "ICLR 2027" && (p.score || 0) >= 3.25;
+        const scoreHtml =
+          p.score !== null && p.score !== undefined
+            ? `<div class="mt-1 tabular-nums text-[11px] ${isGe325 ? "font-bold text-amber-800" : "text-slate-600"}">均分 ${p.score.toFixed(2)}${
+                isGe325 ? ' <span class="pill bg-amber-100 text-amber-900 border border-amber-300">≥3.25</span>' : ""
+              }</div>`
+            : "";
+        const tagPills = (p.math_tags || [])
+          .map((t) => {
+            const hi = state.mathIndex.selected.has(t);
+            return `<button type="button" data-row-math="${t}" class="px-1.5 py-0.5 rounded font-mono text-[10.5px] font-semibold border cursor-pointer ${
+              hi ? "bg-slate-900 text-white border-slate-900" : "bg-slate-100 text-slate-700 border-slate-200 hover:border-slate-400"
+            }">${t}</button>`;
+          })
+          .join("");
+        return `<tr>
+          <td>
+            <span class="pill pill-venue" style="background:${vColor}">${escapeHtml(p.venue)}</span>
+            ${scoreHtml}
+          </td>
+          <td>
+            <a href="${escapeHtml(p.url || "#")}" target="_blank" rel="noopener noreferrer" class="font-semibold text-slate-900 hover:text-blue-700 hover:underline leading-snug">${escapeHtml(p.title)}</a>
+          </td>
+          <td><div class="flex flex-wrap gap-1">${tagPills}</div></td>
+          <td class="text-slate-600 leading-relaxed">${escapeHtml(p.one_line_summary)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    tbody.querySelectorAll("[data-row-math]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const c = b.dataset.rowMath;
+        if (state.mathIndex.selected.has(c)) state.mathIndex.selected.delete(c);
+        else state.mathIndex.selected.add(c);
+        state.mathIndex.page = 1;
+        renderMathIndex();
+      });
+    });
+  }
+
+  function exportMathIndexCSV() {
+    const rows = getMathIndexFilteredPapers();
+    if (!rows.length) return;
+    const header = ["id", "venue", "score", "math_tags", "storyline_id", "title", "one_line_summary", "url"];
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [header.join(",")];
+    rows.forEach((p) => {
+      lines.push([p.id, p.venue, p.score ?? "", (p.math_tags || []).join(";"), p.storyline_id, p.title, p.one_line_summary, p.url].map(esc).join(","));
+    });
+    const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `vr_index_${Array.from(state.mathIndex.selected).join("_")}_${rows.length}.csv`;
+    a.click();
+  }
+
   function renderAll() {
     if (!state.raw) return;
     renderKPIs();
@@ -1612,6 +1827,7 @@
     renderStorylinesWall();
     renderTable();
     renderAuditPanel();
+    renderMathIndex();
   }
 
   function loadDataset(data, sourceLabel) {
@@ -1795,6 +2011,44 @@
       renderTable();
     });
     document.getElementById("tbl-export-csv").addEventListener("click", exportFilteredCSV);
+
+    // Screen 4D opaque tag index controls
+    document.querySelectorAll("#math-match-mode .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.mathIndex.matchMode = btn.dataset.mode;
+        document.querySelectorAll("#math-match-mode .seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        state.mathIndex.page = 1;
+        renderMathIndex();
+      });
+    });
+    document.getElementById("math-pool-filter").addEventListener("change", (e) => {
+      state.mathIndex.pool = e.target.value;
+      state.mathIndex.page = 1;
+      renderMathIndex();
+    });
+    document.getElementById("math-search").addEventListener("input", (e) => {
+      state.mathIndex.search = e.target.value;
+      state.mathIndex.page = 1;
+      renderMathIndex();
+    });
+    document.getElementById("math-clear-btn").addEventListener("click", () => {
+      state.mathIndex.selected.clear();
+      state.mathIndex.search = "";
+      state.mathIndex.page = 1;
+      document.getElementById("math-search").value = "";
+      renderMathIndex();
+    });
+    document.getElementById("math-export-csv").addEventListener("click", exportMathIndexCSV);
+    document.getElementById("math-prev").addEventListener("click", () => {
+      if (state.mathIndex.page > 1) {
+        state.mathIndex.page -= 1;
+        renderMathIndex();
+      }
+    });
+    document.getElementById("math-next").addEventListener("click", () => {
+      state.mathIndex.page += 1;
+      renderMathIndex();
+    });
 
     // Local JSON fallback upload & drag-drop
     function handleFile(file) {

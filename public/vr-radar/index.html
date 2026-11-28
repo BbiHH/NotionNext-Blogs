@@ -429,6 +429,61 @@
         </summary>
         <div id="audit-panel-body" class="p-5 space-y-4 bg-slate-50/40 border-t border-slate-200"></div>
       </details>
+
+      <!-- 4D: Collapsible Opaque Tag Index (I-V Codes Only, Collapsed by Default) -->
+      <details id="math-index-panel" class="card overflow-hidden">
+        <summary class="px-5 py-3.5 bg-slate-50 hover:bg-slate-100 cursor-pointer text-xs font-bold text-slate-700 flex items-center justify-between select-none">
+          <span>索引视图（I–V 标签 · 默认折叠）</span>
+          <span id="math-index-summary-meta" class="text-slate-400 font-normal">I-1 ~ V-3 · 仅编号标签检索</span>
+        </summary>
+        <div class="p-5 space-y-4 bg-white border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="math-match-mode" class="seg-group">
+                <button type="button" class="seg-btn active" data-mode="OR">包含任一 (OR)</button>
+                <button type="button" class="seg-btn" data-mode="AND">同时满足 (AND)</button>
+              </div>
+              <select id="math-pool-filter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                <option value="ALL">全部 8 顶会</option>
+                <option value="ICLR 2027">仅 ICLR 2027</option>
+                <option value="ICLR_27_HI">仅 ICLR 2027 (≥3.25)</option>
+                <option value="POOL_2026">2026 七大顶会</option>
+              </select>
+              <input id="math-search" type="text" placeholder="在已选标签内搜索标题/摘要..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white w-52 focus:outline-none focus:border-slate-500" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="math-hit-badge" class="pill bg-slate-900 text-white tabular-nums font-semibold">未选标签</span>
+              <button id="math-clear-btn" type="button" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium cursor-pointer">清空标签</button>
+              <button id="math-export-csv" type="button" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-900 text-white font-medium cursor-pointer">导出 CSV</button>
+            </div>
+          </div>
+
+          <div id="math-tag-grid" class="space-y-2"></div>
+
+          <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+            <div id="math-selected-bar" class="flex flex-wrap items-center gap-1.5"></div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="math-page-info" class="tabular-nums">第 1 / 1 页</span>
+              <button id="math-prev" type="button" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer">上一页</button>
+              <button id="math-next" type="button" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer">下一页</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[520px] border border-slate-200 rounded-lg">
+            <table class="papers-table w-full border-collapse">
+              <thead>
+                <tr>
+                  <th class="w-[130px]">会议 / 评分</th>
+                  <th class="w-[34%]">论文标题</th>
+                  <th class="w-[190px]">I–V 标签</th>
+                  <th>一句话总结</th>
+                </tr>
+              </thead>
+              <tbody id="math-tbl-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
     </section>
   </main>
 

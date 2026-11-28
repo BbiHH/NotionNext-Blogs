@@ -248,3 +248,35 @@ table.papers-table tr:hover td {
 .tl-now-pulse {
   animation: tlPulse 2.4s ease-in-out infinite;
 }
+
+/* Opaque I-V Tag Index Chips */
+.math-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  user-select: none;
+}
+
+.math-chip:hover {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.math-chip.active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.math-chip.active .math-chip-cnt,
+.math-chip.active .math-chip-delta {
+  color: #cbd5e1;
+}
